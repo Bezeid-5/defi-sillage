@@ -1,0 +1,78 @@
+// Schéma de données de Sillage.
+// SQLite ne gère pas les enums : les valeurs énumérées sont des String
+// validées par zod (voir src/lib/schemas.ts et src/lib/constants.ts).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Spot {
+  id        String    @id @default(cuid())
+  slug      String    @unique
+  name      String
+  city      String
+  region    String
+  lat       Float
+  lng       Float
+  createdAt DateTime  @default(now())
+  sessions  Session[]
+}
+
+model Session {
+  id           String         @id @default(cuid())
+  spotId       String
+  spot         Spot           @relation(fields: [spotId], references: [id], onDelete: Cascade)
+  anonId       String
+  /// surf | kitesurf | bodyboard | windsurf | paddle | swim | other
+  practice     String         @default("surf")
+  startedAt    DateTime
+  endedAt      DateTime
+  durationMin  Int
+  swimmers     Int            @default(0)
+  waterUsers   Int            @default(0)
+  boatsFishing Int            @default(0)
+  boatsLeisure Int            @default(0)
+  boatsSail    Int            @default(0)
+  /// Tableau JSON : sunscreen | perfume | moisturizer | makeup | fuel | cigarette | pesticide | paint | other
+  products     String         @default("[]")
+  /// clear | doubtful | polluted
+  waterQuality String         @default("clear")
+  rain48hMm    Float?
+  waveHeightM  Float?
+  windKmh      Float?
+  createdAt    DateTime       @default(now())
+  observations Observation[]
+  symptoms     SymptomCheck[]
+
+  @@index([spotId, startedAt])
+  @@index([anonId])
+}
+
+model Observation {
+  id        String   @id @default(cuid())
+  sessionId String
+  session   Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  /// waste | foam | odor | turbid | hydrocarbon | sewage | other
+  type      String
+  note      String?
+  photoUrl  String?
+  createdAt DateTime @default(now())
+}
+
+model SymptomCheck {
+  id        String   @id @default(cuid())
+  sessionId String
+  session   Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  /// 1 ou 2 (J+1, J+2)
+  dayOffset Int
+  /// ok | ear | stomach | skin
+  status    String
+  createdAt DateTime @default(now())
+
+  @@unique([sessionId, dayOffset])
+}

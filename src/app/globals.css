@@ -1,26 +1,86 @@
 @import "tailwindcss";
 
+/* Palette « océan de nuit » : marine profond, accent turquoise,
+   états vert / orange / rouge très contrastés. */
+@theme {
+  --color-abyss: #030b18;
+  --color-navy: #06162d;
+  --color-surface: #0b2141;
+  --color-raised: #112c54;
+  --color-line: #1d3d68;
+  --color-foam: #eef5ff;
+  --color-mist: #a9bedb;
+  --color-lagoon: #2ee6d6;
+  --color-lagoon-deep: #12b5a8;
+  --color-good: #3ddc84;
+  --color-warn: #ffad3b;
+  --color-bad: #ff5d63;
+  --color-unknown: #8fa3c0;
+
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "Cascadia Mono", "Segoe UI Mono", Menlo, monospace;
+}
+
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  color-scheme: dark;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--color-abyss);
+  background-image:
+    radial-gradient(900px 420px at 50% -160px, rgb(46 230 214 / 0.16), transparent 70%),
+    radial-gradient(700px 500px at 100% 0%, rgb(36 99 235 / 0.14), transparent 70%);
+  background-attachment: fixed;
+  color: var(--color-foam);
+  font-family: var(--font-sans);
+}
+
+/* Cible tactile minimale : 56 px (utilisation les mains mouillées). */
+@utility tap {
+  min-height: 56px;
+  min-width: 56px;
+}
+
+@utility card {
+  border-radius: 1.25rem;
+  border: 1px solid var(--color-line);
+  background: linear-gradient(180deg, rgb(17 44 84 / 0.75), rgb(11 33 65 / 0.75));
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-lagoon);
+  outline-offset: 2px;
+}
+
+/* Barre de défilement discrète pour les tableaux horizontaux. */
+.scroll-x {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-line) transparent;
+}
+
+/* Fenêtres Leaflet aux couleurs de l'app. */
+.leaflet-container {
+  background: var(--color-navy);
+  font-family: var(--font-sans);
+}
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: var(--color-surface);
+  color: var(--color-foam);
+  border: 1px solid var(--color-line);
+}
+.leaflet-popup-content a {
+  color: var(--color-lagoon);
+}
+.leaflet-control-attribution {
+  background: rgb(3 11 24 / 0.75) !important;
+  color: var(--color-mist) !important;
+}
+.leaflet-control-attribution a {
+  color: var(--color-lagoon) !important;
 }
