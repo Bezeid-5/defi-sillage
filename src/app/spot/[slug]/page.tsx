@@ -70,11 +70,18 @@ async function SpotContent({ slug }: { slug: string }) {
         <p className="mt-4 text-xs text-mist">
           Calculé à partir de {spot.recentSessions} session{spot.recentSessions > 1 ? "s" : ""} récente
           {spot.recentSessions > 1 ? "s" : ""} et de la pluie
-          {rainSource === "live" ? " mesurée (Open-Meteo)" : rainSource === "reports" ? " déclarée avec les sessions" : " (inconnue)"}.
+          {rainSource === "live"
+            ? " mesurée (Open-Meteo)"
+            : rainSource === "demo"
+              ? " simulée (mode démo)"
+              : rainSource === "reports"
+                ? " déclarée avec les sessions"
+                : " (inconnue)"}
+          .
         </p>
       </section>
 
-      <Conditions forecast={forecast} rain48hMm={rain48hMm} />
+      <Conditions forecast={forecast} rain48hMm={rain48hMm} demo={rainSource === "demo"} />
 
       <div className="fixed inset-x-0 bottom-[calc(76px+env(safe-area-inset-bottom))] z-[999] px-4 md:static md:px-0">
         <Link
@@ -88,7 +95,15 @@ async function SpotContent({ slug }: { slug: string }) {
   );
 }
 
-function Conditions({ forecast, rain48hMm }: { forecast: SpotForecast; rain48hMm: number | null }) {
+function Conditions({
+  forecast,
+  rain48hMm,
+  demo,
+}: {
+  forecast: SpotForecast;
+  rain48hMm: number | null;
+  demo: boolean;
+}) {
   const now = forecast.hours[0];
   const nextTide = forecast.tide?.events[0];
 
@@ -129,7 +144,10 @@ function Conditions({ forecast, rain48hMm }: { forecast: SpotForecast; rain48hMm
         </Tile>
         <Tile icon="rain" label="Pluie 48 h">
           {rain48hMm !== null ? `${formatNumber(rain48hMm)} mm` : "–"}
-          <small>{rain48hMm === null ? "inconnue" : rain48hMm >= 20 ? "forte" : rain48hMm >= 5 ? "modérée" : "faible"}</small>
+          <small>
+            {rain48hMm === null ? "inconnue" : rain48hMm >= 20 ? "forte" : rain48hMm >= 5 ? "modérée" : "faible"}
+            {demo && " · simulée"}
+          </small>
         </Tile>
         <Tile icon="tide" label="Marée">
           {forecast.tide ? (forecast.tide.rising ? "Montante" : "Descendante") : "–"}
@@ -161,7 +179,8 @@ function Conditions({ forecast, rain48hMm }: { forecast: SpotForecast; rain48hMm
               <Row label="Houle (m)" values={forecast.hours.map((h) => h.waveHeightM)} />
               <Row label="Période (s)" values={forecast.hours.map((h) => h.wavePeriodS)} digits={0} />
               <Row label="Vent (km/h)" values={forecast.hours.map((h) => h.windKmh)} digits={0} />
-              <Row label="Pluie (mm)" values={forecast.hours.map((h) => h.precipitationMm)} />
+              {/* En mode démo, la pluie est simulée : on n'affiche pas la pluie réelle prévue. */}
+              {!demo && <Row label="Pluie (mm)" values={forecast.hours.map((h) => h.precipitationMm)} />}
             </tbody>
           </table>
         </div>

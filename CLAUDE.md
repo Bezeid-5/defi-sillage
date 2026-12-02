@@ -71,3 +71,19 @@ avec la courbe « taux de symptômes avec / sans pluie ».
 - **Export CSV** : séparateur `;` (Excel FR), UTF-8 avec BOM, sans `anonId`.
 - **Seed** : générateur pseudo-aléatoire `mulberry32` à graine fixe ; dates relatives à la date
   d'exécution.
+- **Mode démo** : `SILLAGE_DEMO_MODE=1` dans `.env` remplace la pluie Open-Meteo par le scénario
+  de `src/lib/demo.ts` (partagé avec le seed) : Pays basque 26 mm (rouge + alerte), Landes 7 mm
+  (orange), nord sec. Houle, vent et marée restent réels ; la ligne « Pluie (mm) » des prévisions
+  est masquée et un bandeau signale la simulation. Lu à la requête : pas besoin de rebuild.
+- **PWA** : manifeste `src/app/manifest.ts`, icônes PNG générées avec `next/og`
+  (`src/app/icons/*`), service worker écrit à la main (`public/sw.js`, enregistré en production
+  seulement par `OutboxSync`). Pages : réseau d'abord puis cache puis `/hors-ligne` ; `/`, `/session`
+  et `/moi` sont pré-cachées avec leurs scripts ; `/api/*` n'est jamais mise en cache.
+- **File d'attente** : sans réseau (ou erreur 5xx), la session va dans `localStorage`
+  (`sillage.outbox`) et part au chargement, à l'événement `online`, puis toutes les 30 s. Une
+  session refusée en 4xx est retirée (elle ne passerait jamais). Pas de Background Sync : l'envoi
+  a lieu à la prochaine ouverture de l'app.
+- **Sillage Wrapped** : `GET /api/wrapped.png` dessine la carte (1080 × 1350, `next/og`) à partir
+  des seuls chiffres passés dans l'URL (année, sessions, heures, spots, signalements, spot préféré) :
+  pas d'`anonId`, pas d'accès base, l'image est partageable sans fuite. Chiffres calculés dans le
+  navigateur (`/moi`) sur l'année civile en cours. Partage via Web Share API, sinon téléchargement.

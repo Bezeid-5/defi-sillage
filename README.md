@@ -38,6 +38,12 @@ débrief après sa session.
   consentement avant le premier envoi. La pluie, la houle et le vent sont ajoutés automatiquement.
 - **Moi** (`/moi`) : suivi santé à J+1 et J+2 (« Tout va bien », « Oreille », « Ventre », « Peau »),
   chiffres personnels, historique, export JSON et suppression de toutes ses données.
+- **Sillage Wrapped** (dans `/moi`) : carte de partage de l'année (sessions, heures dans l'eau, spots,
+  pollutions signalées, spot préféré), générée avec `next/og` et partageable depuis le téléphone.
+  L'image ne contient que ces chiffres, jamais l'identifiant anonyme.
+- **Hors ligne (PWA)** : l'application s'installe sur l'écran d'accueil. Sans réseau, les pages déjà
+  visitées, le chrono et le débrief fonctionnent ; les sessions sont gardées dans une file d'attente
+  et envoyées automatiquement au retour de la connexion (bandeau « 1 session en attente d'envoi »).
 - **Tableau de bord Surfrider** (`/surfrider`) : chiffres clés, graphique **« Taux de symptômes avec
   et sans pluie »** (global et par spot, nombre de réponses affiché, phrase de lecture automatique),
   carte des spots, sessions par mois, pollutions par type, filtres (spot, période, type de pollution)
@@ -65,6 +71,7 @@ Calculé sur les sessions des **48 dernières heures** et la pluie cumulée sur 
 | POST | `/api/symptoms` | Enregistre ou met à jour un suivi santé J+1 / J+2 |
 | GET | `/api/stats?spot=&from=&to=&type=` | Agrégats du tableau de bord, dont `rainVsSymptoms` |
 | GET | `/api/export.csv?spot=&from=&to=&type=` | Export CSV (UTF-8 avec BOM, séparateur `;`) |
+| GET | `/api/wrapped.png?year=&sessions=&hours=&spots=&reports=&top=` | Carte « Sillage Wrapped » (PNG) |
 
 Toutes les entrées sont validées avec zod ; les erreurs sont renvoyées en français avec un code HTTP adapté
 (400, 404, 409).
@@ -109,6 +116,18 @@ Autres commandes :
 - `npm run build` puis `npm start` : version de production ;
 - `npm run lint` : vérification du code.
 
+### Mode démo
+
+Pour une présentation qui ne dépend pas de la météo du jour, ajouter dans `.env` :
+
+```
+SILLAGE_DEMO_MODE="1"
+```
+
+puis relancer le serveur. La pluie mesurée est remplacée par un scénario figé : orage au Pays basque
+(26 mm en 48 h : Water Score rouge et alerte « Après la pluie »), averses dans les Landes (orange),
+temps sec plus au nord. Houle, vent et marée restent réels, et un bandeau « Mode démo » est affiché.
+
 Les données de démonstration sont générées de façon déterministe (mêmes valeurs à chaque exécution),
 avec des dates relatives au jour du chargement pour rester « récentes ».
 
@@ -134,6 +153,10 @@ src/
     weather.ts         Client Open-Meteo (cache 15 min, repli si indisponible)
     data.ts            Requêtes et agrégats partagés par les pages et l'API
     local-store.ts     Consentement, identifiant anonyme et session en cours (localStorage)
+    outbox.ts          File d'attente des sessions saisies hors ligne
+    demo.ts            Scénario de pluie du mode démo (partagé avec le seed)
+public/
+  sw.js                Service worker (cache des pages, mode hors ligne)
 ```
 
 ## Respect de la vie privée
@@ -152,10 +175,9 @@ Les suivis santé sont des données de santé : la confidentialité fait partie 
 
 ## Pistes d'évolution
 
-- Application installable hors-ligne (PWA) avec file d'attente d'envoi des sessions.
+- Envoi en arrière-plan (Background Sync) même application fermée.
 - Croisement avec les résultats officiels de surveillance des eaux de baignade et les alertes de rejets
   des stations d'épuration.
 - Webcams des spots et notifications de suivi santé à J+1 / J+2.
-- Carte de partage « Sillage Wrapped » (bilan annuel du pratiquant).
 - Base PostgreSQL et stockage d'images modéré pour les photos de pollution.
 - Analyses statistiques plus poussées (intervalles de confiance, ajustement selon la pratique et la durée).

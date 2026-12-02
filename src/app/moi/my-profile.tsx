@@ -17,6 +17,7 @@ import {
 } from "@/lib/constants";
 import { formatDate, formatDuration, formatHour, formatInteger } from "@/lib/format";
 import { forgetIdentity, KEYS, useIsClient, useStoredValue } from "@/lib/local-store";
+import { WrappedCard } from "./wrapped-card";
 
 type MySession = {
   id: string;
@@ -116,6 +117,8 @@ export function MyProfile() {
         <Stat value={`${formatInteger(Math.round(hours))} h`} label="dans l'eau" />
         <Stat value={formatInteger(spots)} label={spots > 1 ? "spots" : "spot"} />
       </section>
+
+      <WrappedCard sessions={sessions} year={new Date(fetchedAt).getFullYear()} />
 
       <section aria-labelledby="history-title" className="space-y-3">
         <h2 id="history-title" className="text-lg font-bold">

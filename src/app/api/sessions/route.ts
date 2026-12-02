@@ -1,5 +1,6 @@
 import { getSessionsForAnon, getSpotWithScore } from "@/lib/data";
 import { prisma } from "@/lib/db";
+import { demoRain48h, isDemoMode } from "@/lib/demo";
 import { anonIdQuerySchema, searchParamsToObject, sessionInputSchema, validationError } from "@/lib/schemas";
 import { getSessionConditions } from "@/lib/weather";
 
@@ -39,6 +40,8 @@ export async function POST(request: Request) {
   let liveRain: number | null = null;
   if (rain48hMm === undefined || waveHeightM === undefined || windKmh === undefined) {
     const conditions = await getSessionConditions(spot.lat, spot.lng, now);
+    // Mode démo : la pluie enregistrée suit le scénario, comme le Water Score.
+    if (isDemoMode()) conditions.rain48hMm = demoRain48h(spot.region);
     liveRain = conditions.rain48hMm;
     rain48hMm ??= conditions.rain48hMm ?? undefined;
     waveHeightM ??= conditions.waveHeightM ?? undefined;

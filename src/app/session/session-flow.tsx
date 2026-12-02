@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Icon, type IconName } from "@/components/icons";
 import { Counter, PrimaryButton, SecondaryButton, ToggleTile } from "@/components/ui";
@@ -18,6 +19,7 @@ import {
   type WaterQuality,
 } from "@/lib/constants";
 import { formatDuration } from "@/lib/format";
+import { enqueueSession } from "@/lib/outbox";
 import { giveConsent, KEYS, readStorage, useNowSeconds, useStoredValue, writeStorage } from "@/lib/local-store";
 import type { WaterScore } from "@/lib/water-score";
 import { ConsentScreen } from "./consent-screen";
@@ -41,7 +43,8 @@ type Draft = {
   waterQuality?: WaterQuality;
 };
 
-type Result = { spotName: string; spotSlug: string; durationMin: number; score: WaterScore };
+/** `score` vaut null quand la session est partie en file d'attente (pas de réseau). */
+type Result = { spotName: string; spotSlug: string; durationMin: number; score: WaterScore | null };
 
 const EMPTY_COUNTS: Counts = { swimmers: 0, waterUsers: 0, boatsFishing: 0, boatsLeisure: 0, boatsSail: 0 };
 
@@ -114,26 +117,43 @@ export function SessionFlow({ spots, initialSpot }: { spots: SpotOption[]; initi
         ? [{ ...first, note: note || undefined, photoUrl: current.photoRef }, ...rest]
         : [],
     };
+    const name = spotName(current.spotSlug);
+    const durationMin = Math.max(1, Math.round((Date.parse(current.endedAt!) - Date.parse(current.startedAt)) / 60000));
+    // Pas de réseau (ou serveur indisponible) : la session part en file d'attente
+    // et sera envoyée automatiquement au retour de la connexion.
+    const queue = () => {
+      enqueueSession(payload, name);
+      setResult({ spotName: name, spotSlug: current.spotSlug, durationMin, score: null });
+      saveDraft(null);
+    };
     try {
+      if (!navigator.onLine) {
+        queue();
+        return;
+      }
       const response = await fetch("/api/sessions", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
+      if (response.status >= 500) {
+        queue();
+        return;
+      }
       const data = await response.json();
       if (!response.ok) {
         setError(data.error ?? "L'envoi a échoué.");
         return;
       }
       setResult({
-        spotName: data.spot?.name ?? spotName(current.spotSlug),
+        spotName: data.spot?.name ?? name,
         spotSlug: current.spotSlug,
         durationMin: data.session.durationMin,
-        score: data.spot?.score ?? { level: "unknown", reasons: [] },
+        score: data.spot?.score ?? null,
       });
       saveDraft(null);
     } catch {
-      setError("Pas de réseau pour le moment. Ta session est gardée sur ce téléphone : réessaie plus tard.");
+      queue();
     } finally {
       setSending(false);
     }
@@ -178,8 +198,11 @@ export function SessionFlow({ spots, initialSpot }: { spots: SpotOption[]; initi
 // ---------------------------------------------------------------------------
 
 function StartScreen({ spots, initialSpot }: { spots: SpotOption[]; initialSpot?: string }) {
+  // L'URL du navigateur prime : hors ligne, la page servie par le cache a pu
+  // être rendue pour un autre spot.
+  const requested = useSearchParams().get("spot") ?? initialSpot;
   const [spotSlug, setSpotSlug] = useState(
-    spots.some((s) => s.slug === initialSpot) ? initialSpot! : (spots[0]?.slug ?? ""),
+    spots.some((s) => s.slug === requested) ? requested! : (spots[0]?.slug ?? ""),
   );
   const [practice, setPractice] = useState<Practice>("surf");
   const [showPast, setShowPast] = useState(false);
@@ -532,17 +555,29 @@ function ThankYou({ result }: { result: Result }) {
           Tes {formatDuration(result.durationMin)} à {result.spotName} rejoignent la surveillance des eaux de Surfrider.
         </p>
       </div>
-      <section className="card p-5 text-left" aria-label="Nouveau Water Score">
-        <p className="text-sm font-semibold tracking-wide text-mist uppercase">Water Score de {result.spotName}</p>
-        <div className="mt-3">
-          <WaterBadge level={result.score.level} size="lg" />
-        </div>
-        <ul className="mt-3 list-disc space-y-1 pl-5">
-          {result.score.reasons.map((reason) => (
-            <li key={reason}>{reason}</li>
-          ))}
-        </ul>
-      </section>
+      {result.score ? (
+        <section className="card p-5 text-left" aria-label="Nouveau Water Score">
+          <p className="text-sm font-semibold tracking-wide text-mist uppercase">Water Score de {result.spotName}</p>
+          <div className="mt-3">
+            <WaterBadge level={result.score.level} size="lg" />
+          </div>
+          <ul className="mt-3 list-disc space-y-1 pl-5">
+            {result.score.reasons.map((reason) => (
+              <li key={reason}>{reason}</li>
+            ))}
+          </ul>
+        </section>
+      ) : (
+        <section className="card flex gap-3 p-5 text-left" aria-label="Session en attente d'envoi">
+          <Icon name="timer" size={32} className="shrink-0 text-lagoon" />
+          <p>
+            <strong className="block text-lg">Pas de réseau : session gardée sur ce téléphone.</strong>
+            <span className="text-mist">
+              Elle partira toute seule au retour de la connexion. Rien d&apos;autre à faire !
+            </span>
+          </p>
+        </section>
+      )}
       <p className="text-sm text-mist">Demain, un suivi santé de 5 secondes t&apos;attendra dans l&apos;onglet « Moi ».</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <Link

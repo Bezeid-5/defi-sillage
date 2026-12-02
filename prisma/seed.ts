@@ -10,6 +10,7 @@
  *   Les spots urbains ou proches d'embouchures réagissent plus fort.
  */
 import { PrismaClient } from "@prisma/client";
+import { DEMO_RECENT_RAIN, DEMO_REGIONS, type DemoRegion } from "../src/lib/demo";
 
 const prisma = new PrismaClient();
 
@@ -52,7 +53,7 @@ function fakeUuid(): string {
 // Spots réels de la côte atlantique
 // ---------------------------------------------------------------------------
 
-type Region = "Pays basque" | "Landes" | "Gironde" | "Vendée" | "Bretagne";
+type Region = DemoRegion;
 
 const SPOTS: {
   slug: string;
@@ -77,20 +78,7 @@ const SPOTS: {
   { slug: "la-palue", name: "La Palue", city: "Crozon", region: "Bretagne", lat: 48.2063, lng: -4.5540, sensitivity: 0.7, popularity: 0.6 },
 ];
 
-const REGIONS: Region[] = ["Pays basque", "Landes", "Gironde", "Vendée", "Bretagne"];
-
-/**
- * Scénario des deux derniers jours (veille, jour J) pour que la démo montre
- * les trois couleurs du Water Score : gros orage au Pays basque, averses
- * dans les Landes, temps sec plus au nord.
- */
-const RECENT_RAIN: Record<Region, [number, number]> = {
-  "Pays basque": [15, 11],
-  Landes: [4, 3],
-  Gironde: [1, 0],
-  Vendée: [0, 0],
-  Bretagne: [0, 0],
-};
+const REGIONS = DEMO_REGIONS;
 
 const DAYS = 180;
 const SURFERS = 40;
@@ -125,7 +113,9 @@ function buildRain(today: Date): Map<Region, number[]> {
     }
   }
   for (const region of REGIONS) {
-    const [yesterday, todayMm] = RECENT_RAIN[region];
+    // Scénario des deux derniers jours, partagé avec le mode démo (src/lib/demo.ts) :
+    // les trois couleurs du Water Score sont visibles en présentation.
+    const [yesterday, todayMm] = DEMO_RECENT_RAIN[region];
     rain.get(region)![1] = yesterday;
     rain.get(region)![0] = todayMm;
   }

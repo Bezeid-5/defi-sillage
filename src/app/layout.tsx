@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Suspense } from "react";
 import { ActiveBottomNav, BottomNav } from "@/components/bottom-nav";
+import { OutboxSync } from "@/components/outbox-sync";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -30,6 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <ActiveBottomNav />
           </Suspense>
         </nav>
+        <OutboxSync />
         <main className="mx-auto w-full max-w-3xl px-4 pt-5 pb-32 md:pt-8 md:pb-16">{children}</main>
       </body>
     </html>

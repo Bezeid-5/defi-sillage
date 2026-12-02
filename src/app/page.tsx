@@ -66,27 +66,35 @@ async function SpotList() {
       </p>
     );
   }
+  const demo = spots.some((spot) => spot.rainSource === "demo");
   return (
-    <ul className="grid gap-3 md:grid-cols-2">
-      {spots.map((spot) => (
-        <li key={spot.slug}>
-          <Link
-            href={`/spot/${spot.slug}`}
-            className="card flex min-h-[88px] items-center gap-3 p-4 transition-colors hover:border-lagoon/60 active:bg-raised"
-          >
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-lg font-bold">{spot.name}</p>
-              <p className="truncate text-sm text-mist">{spot.city}</p>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                <WaterBadge level={spot.score.level} />
-                <span className="truncate text-sm text-mist">{spot.score.reasons[0]}</span>
+    <>
+      {demo && (
+        <p className="mb-3 flex items-center gap-2 rounded-2xl border border-warn/50 bg-warn/10 px-4 py-3 text-sm font-semibold">
+          <Icon name="rain" className="shrink-0 text-warn" /> Mode démo : pluie simulée (scénario de présentation).
+        </p>
+      )}
+      <ul className="grid gap-3 md:grid-cols-2">
+        {spots.map((spot) => (
+          <li key={spot.slug}>
+            <Link
+              href={`/spot/${spot.slug}`}
+              className="card flex min-h-[88px] items-center gap-3 p-4 transition-colors hover:border-lagoon/60 active:bg-raised"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-lg font-bold">{spot.name}</p>
+                <p className="truncate text-sm text-mist">{spot.city}</p>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <WaterBadge level={spot.score.level} />
+                  <span className="truncate text-sm text-mist">{spot.score.reasons[0]}</span>
+                </div>
               </div>
-            </div>
-            <Icon name="next" className="shrink-0 text-mist" />
-          </Link>
-        </li>
-      ))}
-    </ul>
+              <Icon name="next" className="shrink-0 text-mist" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

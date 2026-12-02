@@ -22,6 +22,7 @@ import {
   type WaterQuality,
 } from "./constants";
 import { prisma } from "./db";
+import { demoRain48h, isDemoMode } from "./demo";
 import { isoParts } from "./format";
 import type { StatsFilter } from "./schemas";
 import { computeWaterScore, WINDOW_MS, type WaterScore } from "./water-score";
@@ -47,8 +48,8 @@ export type SpotWithScore = {
   lng: number;
   recentSessions: number;
   rain48hMm: number | null;
-  /** Origine de la pluie retenue : mesure Open-Meteo ou déclarations des sessions. */
-  rainSource: "live" | "reports" | null;
+  /** Origine de la pluie retenue : mesure Open-Meteo, scénario du mode démo ou déclarations des sessions. */
+  rainSource: "live" | "demo" | "reports" | null;
   score: WaterScore;
 };
 
@@ -56,6 +57,7 @@ function withScore(
   spot: Prisma.SpotGetPayload<{ include: { sessions: ReturnType<typeof recentSessionSelect> } }>,
   liveRain: number | null,
   now: number,
+  demo = false,
 ): SpotWithScore {
   const { sessions } = spot;
   const reportedRain =
@@ -72,9 +74,18 @@ function withScore(
     lng: spot.lng,
     recentSessions: sessions.length,
     rain48hMm,
-    rainSource: liveRain !== null ? "live" : reportedRain !== null ? "reports" : null,
+    rainSource: liveRain !== null ? (demo ? "demo" : "live") : reportedRain !== null ? "reports" : null,
     score: computeWaterScore(sessions, liveRain, now),
   };
+}
+
+/**
+ * Pluie sur 48 h retenue pour chaque spot : scénario figé en mode démo,
+ * sinon mesure Open-Meteo (null si l'API est indisponible).
+ */
+async function measuredRain(spots: { lat: number; lng: number; region: string }[], now: number) {
+  if (isDemoMode()) return spots.map((s) => demoRain48h(s.region));
+  return getRain48h(spots, now);
 }
 
 /** Tous les spots, du sud au nord, avec leur Water Score. */
@@ -85,8 +96,9 @@ export async function getSpotsWithScores(): Promise<SpotWithScore[]> {
     orderBy: { lat: "asc" },
     include: { sessions: recentSessionSelect(new Date(now - WINDOW_MS)) },
   });
-  const liveRain = await getRain48h(spots, now);
-  return spots.map((spot, i) => withScore(spot, liveRain[i], now));
+  const liveRain = await measuredRain(spots, now);
+  const demo = isDemoMode();
+  return spots.map((spot, i) => withScore(spot, liveRain[i], now, demo));
 }
 
 /**
@@ -101,8 +113,8 @@ export async function getSpotWithScore(slug: string, liveRain?: number | null): 
     include: { sessions: recentSessionSelect(new Date(now - WINDOW_MS)) },
   });
   if (!spot) return null;
-  const rain = liveRain !== undefined ? liveRain : (await getRain48h([spot], now))[0];
-  return withScore(spot, rain, now);
+  const rain = liveRain !== undefined ? liveRain : (await measuredRain([spot], now))[0];
+  return withScore(spot, rain, now, isDemoMode());
 }
 
 async function getSpotBySlug(slug: string) {
@@ -121,8 +133,10 @@ export async function getSpotDetails(slug: string) {
   const spot = await getSpotBySlug(slug);
   if (!spot) return null;
   const forecast = await getSpotForecast(spot.lat, spot.lng, Date.now());
-  // null si Open-Meteo est indisponible : le score retombe sur la pluie déclarée.
-  const scored = await getSpotWithScore(slug, forecast.rain48hMm);
+  // Mode démo : pluie du scénario. Sinon mesure Open-Meteo (null si indisponible :
+  // le score retombe alors sur la pluie déclarée avec les sessions).
+  const rain = isDemoMode() ? demoRain48h(spot.region) : forecast.rain48hMm;
+  const scored = await getSpotWithScore(slug, rain);
   return scored ? { spot: scored, forecast } : null;
 }
 
